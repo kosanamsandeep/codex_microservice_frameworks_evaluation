@@ -1,0 +1,127 @@
+services:
+  flask:
+    build:
+      context: .
+      dockerfile: services/flask_service/Dockerfile
+    ports:
+      - "5001:8000"
+    mem_limit: 512m
+    cpus: "0.50"
+    cpuset: "0"
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: services/fastapi_service/Dockerfile
+    ports:
+      - "5002:8000"
+    mem_limit: 512m
+    cpus: "0.50"
+    cpuset: "1"
+
+  starlette:
+    build:
+      context: .
+      dockerfile: services/starlette_service/Dockerfile
+    ports:
+      - "5003:8000"
+    mem_limit: 512m
+    cpus: "0.50"
+    cpuset: "2"
+
+  tornado:
+    build:
+      context: .
+      dockerfile: services/tornado_service/Dockerfile
+    ports:
+      - "5004:8000"
+    mem_limit: 512m
+    cpus: "0.50"
+    cpuset: "3"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    mem_limit: 512m
+    cpus: "0.50"
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/provisioning/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    mem_limit: 512m
+    cpus: "0.50"
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    mem_limit: 256m
+    cpus: "0.25"
+
+  locust:
+    image: locustio/locust:latest
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+    ports:
+      - "8089:8089"
+    environment:
+      - LOCUST_HOST=http://flask:8000
+    command: -f /mnt/locust/locustfile.py
+    depends_on:
+      - flask
+    mem_limit: 256m
+    cpus: "0.25"
+
+  locust_fastapi:
+    image: locustio/locust:latest
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+    environment:
+      - LOCUST_HOST=http://fastapi:8000
+    command: -f /mnt/locust/locustfile.py --headless
+    depends_on:
+      - fastapi
+    mem_limit: 256m
+    cpus: "0.25"
+
+  locust_starlette:
+    image: locustio/locust:latest
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+    environment:
+      - LOCUST_HOST=http://starlette:8000
+    command: -f /mnt/locust/locustfile.py --headless
+    depends_on:
+      - starlette
+    mem_limit: 256m
+    cpus: "0.25"
+
+  locust_tornado:
+    image: locustio/locust:latest
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+    environment:
+      - LOCUST_HOST=http://tornado:8000
+    command: -f /mnt/locust/locustfile.py --headless
+    depends_on:
+      - tornado
+    mem_limit: 256m
+    cpus: "0.25"
